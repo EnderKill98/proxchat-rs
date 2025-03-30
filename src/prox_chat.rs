@@ -22,7 +22,7 @@ impl IVec3centervec3d for IVec3 {
 pub struct ProxChatGenerator;
 impl ProxChatGenerator {
     fn create_all_offsets() -> Vec<IVec3> {
-        // All tested offsets have to be in reach of all these positions
+        // All tested offsets have to be in reach of all these positions to account for sneaking
         let mut origin_positions: Vec<DVec3> = vec![];
         for x_offset in &[0, 1] {
             for y_offset in &[0, 1] {
@@ -53,7 +53,6 @@ impl ProxChatGenerator {
         offsets
     }
 
-
     fn create_offset_lookup_map() -> HashMap<IVec3, isize> {
         let mut lookup_map = HashMap::new();
         for (index, offset) in ALL_OFFSETS.iter().enumerate() {
@@ -61,6 +60,7 @@ impl ProxChatGenerator {
         }
         lookup_map
     }
+
     pub fn get_storable_bit_count() -> i32 {
         if ALL_OFFSETS.len() == 0 { return 0; }
         (ALL_OFFSETS.len() as f64).log2().floor() as i32
@@ -78,16 +78,30 @@ pub const PACKET_ID_EMOTECRAFT: u16 = 3;
 
 pub struct ProxChatEncoder;
 impl ProxChatEncoder {
-
     /// returns a list of block offsets
-    pub fn encode_prox_chat_packet(message: String) -> Vec<IVec3> {
-        let id = PACKET_ID_CHAT;
-        let mut data = vec![00, message.len() as u8];
-        data.append(&mut message.as_bytes().to_vec());
+    pub fn encode_prox_patpat_packet(targetid: &i32) -> Vec<IVec3> {
+        let id = PACKET_ID_PATPAT_PATENTITY;
+        let mut data = targetid.to_be_bytes().to_vec();
+
         let proxdata =  Self::encode_prox_packet(id, &*data);
 
         let mut proxdataunits = PACKET_PDU_MAGIC.iter().map(|&pdu| pdu as u32).collect::<Vec<u32>>();
         proxdataunits.append(&mut Self::bytes_to_prox_data_units(&proxdata));
+
+        Self::data_units_to_offsets(proxdataunits)
+    }
+    /// returns a list of block offsets
+    pub fn encode_prox_chat_packet(message: String) -> Vec<IVec3> {
+        let id = PACKET_ID_CHAT;
+        let len = message.len() as u16;
+        let mut data = vec![(len >> 8) as u8, len as u8];
+        data.append(&mut message.into_bytes());
+
+        let proxdata =  Self::encode_prox_packet(id, &*data);
+
+        let mut proxdataunits = PACKET_PDU_MAGIC.iter().map(|&pdu| pdu as u32).collect::<Vec<u32>>();
+        proxdataunits.append(&mut Self::bytes_to_prox_data_units(&proxdata));
+
         Self::data_units_to_offsets(proxdataunits)
     }
 
@@ -97,13 +111,13 @@ impl ProxChatEncoder {
         let mut bout = Vec::with_capacity((3 + length) as usize);
 
         // Write length
-        bout.push(((length >> 16) & 0xFF) as u8);
-        bout.push(((length >> 8) & 0xFF) as u8);
-        bout.push((length & 0xFF) as u8);
+        bout.push((length >> 16) as u8);
+        bout.push((length >> 8) as u8);
+        bout.push(length  as u8);
 
         // Write id
-        bout.push(((id >> 8) & 0xFF) as u8);
-        bout.push((id & 0xFF) as u8);
+        bout.push((id >> 8) as u8);
+        bout.push(id as u8);
 
         // Write data
         bout.extend_from_slice(data);
@@ -132,11 +146,9 @@ impl ProxChatEncoder {
                 }
             }
         }
-
         if current_offset_index_pos > 0 {
             output.push(current_offset_index as u32);
         }
-
         output
     }
 
