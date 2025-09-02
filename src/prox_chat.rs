@@ -1,6 +1,9 @@
 use glam::{DVec3, IVec3};
 use lazy_static::lazy_static;
 use std::collections::HashMap;
+use std::io::{Cursor};
+use crate::text_display::TextDisplayPacket;
+use crate::util::WriteData;
 
 lazy_static! {
     static ref ALL_OFFSETS: Vec<IVec3> = ProxChatGenerator::create_all_offsets();
@@ -75,13 +78,26 @@ impl ProxChatGenerator {
 pub const PACKET_ID_CHAT: u16 = 1;
 pub const PACKET_ID_PATPAT_PATENTITY: u16 = 2;
 pub const PACKET_ID_EMOTECRAFT: u16 = 3;
+pub const PACKET_ID_TEXTDISPLAY: u16 = 4;
 
 pub struct ProxChatEncoder;
 impl ProxChatEncoder {
     /// returns a list of block offsets
+    pub fn encode_prox_textdisplay_packet(packet: TextDisplayPacket) -> Vec<IVec3> {
+        let id = PACKET_ID_TEXTDISPLAY;
+        let data = packet.encode(false).unwrap();
+
+        let proxdata =  Self::encode_prox_packet(id, &data);
+
+        let mut proxdataunits = PACKET_PDU_MAGIC.iter().map(|&pdu| pdu as u32).collect::<Vec<u32>>();
+        proxdataunits.append(&mut Self::bytes_to_prox_data_units(&proxdata));
+
+        Self::data_units_to_offsets(proxdataunits)
+    }
+    /// returns a list of block offsets
     pub fn encode_prox_patpat_packet(targetid: &i32) -> Vec<IVec3> {
         let id = PACKET_ID_PATPAT_PATENTITY;
-        let mut data = targetid.to_be_bytes().to_vec();
+        let data = targetid.to_be_bytes().to_vec();
 
         let proxdata =  Self::encode_prox_packet(id, &*data);
 
@@ -93,11 +109,11 @@ impl ProxChatEncoder {
     /// returns a list of block offsets
     pub fn encode_prox_chat_packet(message: String) -> Vec<IVec3> {
         let id = PACKET_ID_CHAT;
-        let len = message.len() as u16;
-        let mut data = vec![(len >> 8) as u8, len as u8];
-        data.append(&mut message.into_bytes());
-
-        let proxdata =  Self::encode_prox_packet(id, &*data);
+        
+        let mut data = Cursor::new(Vec::new());
+        data.write_utf(message).expect("cant write utf8");
+        
+        let proxdata =  Self::encode_prox_packet(id, data.into_inner().as_slice());
 
         let mut proxdataunits = PACKET_PDU_MAGIC.iter().map(|&pdu| pdu as u32).collect::<Vec<u32>>();
         proxdataunits.append(&mut Self::bytes_to_prox_data_units(&proxdata));

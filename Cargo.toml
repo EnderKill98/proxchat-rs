@@ -12,3 +12,5 @@ repository = "https://github.com/ItzN00bPvP/proxchat-rs/"
 [dependencies]
 glam = "0.30.1"
 lazy_static = "1.5.0"
+brotli = "8.0.2"
+uuid = { version = "1.16.0", features = ["v4"] }
